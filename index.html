@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>農舍 CAD 生成器 (最終確認版)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center">
+
+    <div class="bg-white p-8 rounded-lg shadow-xl max-w-lg w-full text-center">
+        <h1 class="text-2xl font-bold mb-4 text-gray-800">農舍設計 CAD 生成器</h1>
+        <div class="inline-block bg-green-100 text-green-800 text-xs px-2 py-1 rounded mb-4">法規檢討：通過 (H=1050cm)</div>
+        
+        <div class="mb-6 text-left bg-gray-50 p-4 rounded border border-gray-200 text-sm text-gray-600">
+            <p class="font-bold mb-2 border-b pb-1">樓層高度計算表：</p>
+            <div class="grid grid-cols-2 gap-y-2">
+                <div>基地地面 (GL)</div><div class="text-right">±0 cm</div>
+                
+                <div>1F 地坪 (FL)</div><div class="text-right text-blue-600">+50 cm</div>
+                <div class="pl-4 text-xs text-gray-400">淨高 340 + 樓板 20</div><div></div>
+                
+                <div>2F 地坪 (FL)</div><div class="text-right text-blue-600">+410 cm</div>
+                <div class="pl-4 text-xs text-gray-400">淨高 300 + 樓板 20</div><div></div>
+                
+                <div>3F 地坪 (FL)</div><div class="text-right text-blue-600">+730 cm</div>
+                <div class="pl-4 text-xs text-gray-400">淨高 300 + 樓板 20</div><div></div>
+
+                <div class="font-bold text-gray-800">屋頂地坪 (RFL)</div><div class="text-right font-bold text-red-600">+1050 cm</div>
+            </div>
+        </div>
+
+        <button onclick="generateDXF()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded transition duration-300 flex items-center justify-center gap-2 shadow-lg transform hover:-translate-y-0.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            下載最終版 CAD (.dxf)
+        </button>
+
+        <p class="mt-4 text-xs text-gray-400">檔案格式：AutoCAD 2000 DXF (相容性修復版)</p>
+    </div>
+
+    <script>
+        function generateDXF() {
+            // --- 參數設定 (最終確認) ---
+            const width_total = 1500.0;
+            const width_half = 750.0;
+            
+            // 深度根據 PDF
+            const depth_1f = 1212.0;
+            const depth_2f = 1212.0;
+            const depth_3f = 1197.0; // 三樓退縮
+            
+            // 高度參數
+            const gl = 0.0;
+            const fl_1_offset = 50.0;
+            
+            // 淨高調整
+            const h_net_1 = 340.0;
+            const h_net_23 = 300.0;
+            const slab_thk = 20.0;
+            
+            const target_max_h = 1050.0;
+
+            // 高程計算
+            const el_1f = gl + fl_1_offset; // 50
+            const el_2f = el_1f + h_net_1 + slab_thk; // 410
+            const el_3f = el_2f + h_net_23 + slab_thk; // 730
+            const el_roof = el_3f + h_net_23 + slab_thk; // 1050
+
+            // --- DXF 生成核心 (AC1015 Version) ---
+            let d = "";
+
+            // Helper to append lines
+            function w(s) { d += s + "\n"; }
+
+            // 1. HEADER SECTION
+            w("0"); w("SECTION");
+            w("2"); w("HEADER");
+            w("9"); w("$ACADVER"); w("1"); w("AC1015"); // AutoCAD 2000 format
+            w("9"); w("$INSUNITS"); w("70"); w("4"); // Millimeters (safe default)
+            w("0"); w("ENDSEC");
+
+            // 2. TABLES SECTION
+            w("0"); w("SECTION");
+            w("2"); w("TABLES");
+
+            // LTYPE Table (關鍵修復：必須定義虛線)
+            w("0"); w("TABLE");
+            w("2"); w("LTYPE");
+            w("70"); w("2"); 
+            
+            // Continuous
+            w("0"); w("LTYPE");
+            w("2"); w("CONTINUOUS");
+            w("70"); w("0");
+            w("3"); w("Solid line");
+            w("72"); w("65"); w("73"); w("0"); w("40"); w("0.0");
+
+            // Dashed
+            w("0"); w("LTYPE");
+            w("2"); w("DASHED");
+            w("70"); w("0");
+            w("3"); w("Dashed line");
+            w("72"); w("65"); w("73"); w("2"); w("40"); w("10.0"); 
+            w("49"); w("5.0"); 
+            w("49"); w("-5.0"); 
+            
+            w("0"); w("ENDTAB");
+
+            // LAYER Table
+            w("0"); w("TABLE");
+            w("2"); w("LAYER");
+            w("70"); w("5");
+            
+            function defLayer(name, color, ltype) {
+                w("0"); w("LAYER");
+                w("2"); w(name);
+                w("70"); w("0");
+                w("62"); w(color); 
+                w("6"); w(ltype); 
+            }
+            defLayer("0", "7", "CONTINUOUS");
+            defLayer("WALLS", "7", "CONTINUOUS"); // White
+            defLayer("GRID", "1", "DASHED");      // Red, Dashed
+            defLayer("DIMENSIONS", "3", "CONTINUOUS"); // Green
+            defLayer("TEXT", "2", "CONTINUOUS");  // Yellow
+
+            w("0"); w("ENDTAB");
+            w("0"); w("ENDSEC");
+
+            // 3. BLOCKS SECTION (Empty but required)
+            w("0"); w("SECTION");
+            w("2"); w("BLOCKS");
+            w("0"); w("ENDSEC");
+
+            // 4. ENTITIES SECTION
+            w("0"); w("SECTION");
+            w("2"); w("ENTITIES");
+
+            // Drawing Helpers
+            function addLine(x1, y1, x2, y2, layer) {
+                w("0"); w("LINE");
+                w("8"); w(layer);
+                w("10"); w(x1.toFixed(2)); w("20"); w(y1.toFixed(2)); w("30"); w("0.0");
+                w("11"); w(x2.toFixed(2)); w("21"); w(y2.toFixed(2)); w("31"); w("0.0");
+            }
+
+            function addPolyline(points, layer, closed) {
+                w("0"); w("LWPOLYLINE");
+                w("8"); w(layer);
+                w("90"); w(points.length);
+                w("70"); w(closed ? "1" : "0");
+                points.forEach(p => {
+                    w("10"); w(p[0].toFixed(2));
+                    w("20"); w(p[1].toFixed(2));
+                });
+            }
+
+            function addText(text, x, y, h, layer) {
+                w("0"); w("TEXT");
+                w("8"); w(layer);
+                w("10"); w(x.toFixed(2)); w("20"); w(y.toFixed(2)); w("30"); w("0.0");
+                w("40"); w(h.toFixed(2));
+                w("1"); w(text);
+            }
+
+            // --- 繪圖邏輯 ---
+            
+            // Plan Views
+            function drawPlan(ox, oy, title, depth, level) {
+                // Grid Lines
+                addLine(ox, oy - 100, ox, oy + depth + 100, "GRID");
+                addLine(ox + width_half, oy - 100, ox + width_half, oy + depth + 100, "GRID");
+                addLine(ox + width_total, oy - 100, ox + width_total, oy + depth + 100, "GRID");
+                
+                addLine(ox - 100, oy, ox + width_total + 100, oy, "GRID");
+                addLine(ox - 100, oy + depth, ox + width_total + 100, oy + depth, "GRID");
+
+                // Walls Box
+                addPolyline([
+                    [ox, oy],
+                    [ox + width_total, oy],
+                    [ox + width_total, oy + depth],
+                    [ox, oy + depth]
+                ], "WALLS", true);
+
+                // Middle Divider
+                addLine(ox + width_half, oy, ox + width_half, oy + depth, "WALLS");
+
+                // Text
+                addText(title, ox + width_half - 60, oy - 150, 40, "TEXT");
+                addText("FL: +" + level, ox + width_half - 40, oy - 200, 20, "DIMENSIONS");
+            }
+
+            const spacing = 2500;
+            drawPlan(0, 0, "1F PLAN", depth_1f, el_1f);
+            drawPlan(spacing, 0, "2F PLAN", depth_2f, el_2f);
+            drawPlan(spacing * 2, 0, "3F PLAN", depth_3f, el_3f);
+
+            // Section View
+            const sectX = spacing * 3 + 500;
+            const levels = [
+                {n: "GL", h: gl},
+                {n: "1F FL", h: el_1f},
+                {n: "2F FL", h: el_2f},
+                {n: "3F FL", h: el_3f},
+                {n: "RFL", h: el_roof}
+            ];
+
+            levels.forEach(l => {
+                addLine(sectX - 200, l.h, sectX + width_total + 200, l.h, "GRID");
+                addText(l.n + " (+" + l.h + ")", sectX - 450, l.h, 25, "TEXT");
+            });
+
+            // Slabs
+            addPolyline([[sectX, el_1f], [sectX+width_total, el_1f], [sectX+width_total, el_1f-20], [sectX, el_1f-20]], "WALLS", true);
+            addPolyline([[sectX, el_2f], [sectX+width_total, el_2f], [sectX+width_total, el_2f-slab_thk], [sectX, el_2f-slab_thk]], "WALLS", true);
+            addPolyline([[sectX, el_3f], [sectX+width_total, el_3f], [sectX+width_total, el_3f-slab_thk], [sectX, el_3f-slab_thk]], "WALLS", true);
+            addPolyline([[sectX, el_roof], [sectX+width_total, el_roof], [sectX+width_total, el_roof-slab_thk], [sectX, el_roof-slab_thk]], "WALLS", true);
+
+            // Walls (Vertical)
+            [sectX, sectX + width_half, sectX + width_total].forEach(x => {
+                addLine(x, el_1f - 20, x, el_roof, "WALLS");
+            });
+
+            // Dimensions
+            const dimX = sectX + width_total + 100;
+            function addDim(y1, y2, t) {
+                addLine(dimX, y1, dimX, y2, "DIMENSIONS");
+                addLine(dimX-10, y1, dimX+10, y1, "DIMENSIONS");
+                addLine(dimX-10, y2, dimX+10, y2, "DIMENSIONS");
+                addText(t, dimX + 20, (y1+y2)/2, 20, "DIMENSIONS");
+            }
+            addDim(el_1f, el_2f - slab_thk, "H=" + h_net_1);
+            addDim(el_2f, el_3f - slab_thk, "H=" + h_net_23);
+            addDim(el_3f, el_roof - slab_thk, "H=" + h_net_23);
+
+            // Limit
+            addLine(sectX - 200, target_max_h, sectX + width_total + 200, target_max_h, "DIMENSIONS");
+            addText("LIMIT (+1050)", sectX + width_total + 250, target_max_h, 25, "GRID");
+
+            w("0"); w("ENDSEC");
+
+            // 5. OBJECTS SECTION
+            w("0"); w("SECTION");
+            w("2"); w("OBJECTS");
+            w("0"); w("ENDSEC");
+
+            w("0"); w("EOF");
+
+            // Trigger Download
+            const blob = new Blob([d], { type: 'application/dxf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = "Farmhouse_Design_1050cm.dxf";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
